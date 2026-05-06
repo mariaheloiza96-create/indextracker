@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tracker de Desempenho · movE</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f5f5f3;--surface:#ffffff;--surface2:#f0efed;
+  --border:#e5e4e0;--border2:#d1d0cc;
+  --text:#1a1917;--muted:#888784;--muted2:#6b6966;
+  --accent:#2563eb;--accent-dim:#eff4ff;--accent-text:#ffffff;
+  --accent2:#16a34a;--accent2-dim:#f0fdf4;
+  --blue:#2563eb;--blue-dim:#eff4ff;
+  --purple:#7c3aed;--purple-dim:#f5f3ff;
+  --amber:#d97706;--amber-dim:#fffbeb;
+  --green:#16a34a;--green-dim:#f0fdf4;
+  --red:#dc2626;--red-dim:#fef2f2;
+  --radius:10px;--radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 12px rgba(0,0,0,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Geist',sans-serif;font-size:14px}
+.shell{display:grid;grid-template-columns:224px 1fr;min-height:100vh}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:24px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;box-shadow:var(--shadow)}
+.logo{padding:0 20px 22px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.logo-title{font-family:'DM Serif Display',serif;font-size:18px;color:var(--text);line-height:1.2}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:3px;font-family:'DM Mono',monospace;letter-spacing:.04em}
+.sync-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-family:'DM Mono',monospace;color:var(--green);background:var(--green-dim);border:1px solid rgba(22,163,74,0.2);border-radius:20px;padding:2px 8px;margin-top:8px}
+.sync-dot{width:5px;height:5px;border-radius:50%;background:var(--green)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 20px;cursor:pointer;color:var(--muted2);font-size:13px;transition:all .15s;border-left:2px solid transparent;margin:1px 0}
+.nav-item:hover{color:var(--text);background:var(--surface2)}
+.nav-item.active{color:var(--blue);border-left-color:var(--blue);background:var(--blue-dim);font-weight:500}
+.nav-item svg{width:15px;height:15px;flex-shrink:0}
+.nav-section{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;padding:14px 20px 5px}
+.sidebar-footer{margin-top:auto;padding:16px 20px 0;border-top:1px solid var(--border)}
+.footer-line{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:3px}
+
+/* Main */
+.main{padding:40px 44px;overflow-y:auto;min-height:100vh}
+.panel{display:none}.panel.active{display:block}
+.page-header{margin-bottom:32px}
+.page-title{font-family:'DM Serif Display',serif;font-size:30px;color:var(--text)}
+.page-sub{font-size:13px;color:var(--muted);margin-top:5px}
+.notion-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-family:'DM Mono',monospace;color:var(--muted);text-decoration:none;padding:5px 12px;border:1px solid var(--border2);border-radius:20px;transition:all .15s;margin-top:10px;background:var(--surface)}
+.notion-link:hover{color:var(--text);border-color:var(--blue);color:var(--blue)}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.metric-card.hi{border-color:rgba(37,99,235,0.2);background:var(--blue-dim)}
+.metric-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
+.metric-val{font-family:'DM Serif Display',serif;font-size:34px;line-height:1;color:var(--text)}
+.metric-card.hi .metric-val{color:var(--blue)}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:5px;font-family:'DM Mono',monospace}
+
+/* Charts */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow)}
+.chart-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;font-weight:500}
+.chart-wrap{position:relative;width:100%;height:180px}
+
+/* Area bars */
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.bar-label{font-size:12px;color:var(--muted2);width:90px;flex-shrink:0}
+.bar-bg{flex:1;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;border:1px solid var(--border)}
+.bar-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.bar-count{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);min-width:16px;text-align:right}
+
+/* Impact */
+.impact-row{display:flex;gap:10px;margin-top:12px}
+.impact-block{flex:1;background:var(--surface2);border-radius:var(--radius);padding:12px;text-align:center;border:1px solid var(--border)}
+.impact-num{font-family:'DM Serif Display',serif;font-size:26px;line-height:1}
+.impact-lbl{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Filter */
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.fp{font-size:12px;padding:5px 13px;border-radius:20px;border:1px solid var(--border2);background:var(--surface);cursor:pointer;color:var(--muted2);transition:all .15s;font-family:'Geist',sans-serif}
+.fp:hover{color:var(--text);border-color:var(--blue);color:var(--blue)}
+.fp.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+/* Entry cards */
+.ec{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;margin-bottom:10px;transition:all .15s;box-shadow:var(--shadow)}
+.ec:hover{border-color:var(--border2);box-shadow:var(--shadow-md)}
+.et{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.etitle{font-size:14px;font-weight:500;line-height:1.4;color:var(--text)}
+.ebadges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.badge{font-size:11px;padding:3px 9px;border-radius:20px;font-family:'DM Mono',monospace;font-weight:500}
+.bm{background:#dbeafe;color:#1d4ed8}
+.br{background:#dcfce7;color:#15803d}
+.bg{background:#ede9fe;color:#6d28d9}
+.ba{background:#fef3c7;color:#b45309}
+.bi-alto{background:#dcfce7;color:#15803d}
+.bi-med{background:#fef3c7;color:#b45309}
+.bi-low{background:#f1f5f9;color:#64748b}
+.bs-done{background:#dcfce7;color:#15803d}
+.bs-wip{background:#dbeafe;color:#1d4ed8}
+.bs-plan{background:#f1f5f9;color:#64748b}
+.bd-tag{background:#f1f5f9;color:#64748b}
+.notion-badge{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;font-weight:400}
+.emetric{font-size:13px;color:var(--blue);font-weight:500;margin-bottom:5px}
+.eeffect{font-size:12px;color:var(--muted2);line-height:1.6}
+.ekpis{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.kchip{font-size:11px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;color:var(--muted2);font-family:'DM Mono',monospace}
+.del-btn{background:none;border:none;cursor:pointer;color:var(--muted);padding:4px;border-radius:6px;transition:all .15s;flex-shrink:0}
+.del-btn:hover{color:var(--red);background:var(--red-dim)}
+.empty{text-align:center;padding:60px 20px;color:var(--muted);font-size:13px;line-height:1.8}
+
+/* Form */
+.fw{max-width:580px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.ffl{grid-column:1/-1}
+.field label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;font-weight:500}
+.field input,.field select,.field textarea{width:100%;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-size:13px;font-family:'Geist',sans-serif;padding:9px 12px;transition:border-color .15s;outline:none;box-shadow:var(--shadow)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,0.1)}
+.field textarea{min-height:80px;resize:vertical}
+.field select{appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.btn-sub{background:var(--blue);color:#fff;border:none;padding:11px 24px;border-radius:var(--radius);font-size:13px;font-weight:600;font-family:'Geist',sans-serif;cursor:pointer;width:100%;margin-top:6px;transition:all .15s;letter-spacing:.02em}
+.btn-sub:hover{background:#1d4ed8;box-shadow:0 4px 12px rgba(37,99,235,0.3)}
+
+/* Sync banner */
+.sync-banner{background:var(--blue-dim);border:1px solid rgba(37,99,235,0.15);border-radius:var(--radius);padding:12px 16px;margin-bottom:24px;font-size:12px;color:var(--muted2);display:flex;align-items:center;gap:10px;font-family:'DM Mono',monospace}
+.sync-banner svg{flex-shrink:0;color:var(--blue)}
+.sync-banner strong{color:var(--blue)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--green);border-radius:var(--radius);padding:12px 18px;font-size:13px;color:var(--green);display:none;z-index:100;font-family:'DM Mono',monospace;box-shadow:var(--shadow-md)}
+.toast.show{display:block;animation:fu .3s ease}
+@keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">Tracker<br>Desempenho</div>
+      <div class="logo-sub">movE · 2025–2026</div>
+      <div class="sync-tag"><span class="sync-dot"></span>Notion · 06/05/2026</div>
+    </div>
+    <span class="nav-section">Visão geral</span>
+    <div class="nav-item active" onclick="nav('dashboard',this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="nav('entregas',this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="5" y1="6" x2="11" y2="6"/><line x1="5" y1="9" x2="9" y2="9"/></svg>
+      Entregas
+    </div>
+    <span class="nav-section">Registrar</span>
+    <div class="nav-item" onclick="nav('novo',this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.5"/><line x1="8" y1="5" x2="8" y2="11"/><line x1="5" y1="8" x2="11" y2="8"/></svg>
+      Nova entrega
+    </div>
+    <div class="sidebar-footer">
+      <div class="footer-line" id="side-count">5 entregas</div>
+      <div class="footer-line">Sinc. 06/05/2026</div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- Dashboard -->
+    <div id="panel-dashboard" class="panel active">
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">Sincronizado do Notion · 06 de maio de 2026</div>
+        <a class="notion-link" href="https://www.notion.so/a02dbe1f63634e3f99703ad51c5d2666" target="_blank">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 3H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9"/><path d="M9 1h6v6"/><line x1="15" y1="1" x2="7" y2="9"/></svg>
+          Abrir no Notion
+        </a>
+      </div>
+      <div class="sync-banner">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,4 4,1 7,4"/><path d="M4,1v7a4,4,0,0,0,4,4h1"/><polyline points="15,12 12,15 9,12"/><path d="M12,15V8a4,4,0,0,0-4-4H7"/></svg>
+        Para atualizar após edições no Notion, peça ao Claude: <strong>&nbsp;"sincronize meu tracker"</strong>
+      </div>
+      <div class="metrics" id="m-grid"></div>
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title">Entregas por mês</div>
+          <div class="chart-wrap"><canvas id="mChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Por área</div>
+          <div id="area-bars" style="margin-top:4px"></div>
+          <div class="chart-title" style="margin-top:20px">Por impacto</div>
+          <div class="impact-row" id="imp-row"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Entregas -->
+    <div id="panel-entregas" class="panel">
+      <div class="page-header">
+        <div class="page-title">Entregas</div>
+        <div class="page-sub">Total: <span id="ent-total">5</span> registradas</div>
+      </div>
+      <div class="filter-row">
+        <button class="fp active" onclick="filt('todas',this)">Todas</button>
+        <button class="fp" onclick="filt('Marketing',this)">Marketing</button>
+        <button class="fp" onclick="filt('P&D',this)">P&D</button>
+        <button class="fp" onclick="filt('Gestão e Processos Internos',this)">Gestão</button>
+        <button class="fp" onclick="filt('Acadêmico',this)">Acadêmico</button>
+      </div>
+      <div id="elist"></div>
+    </div>
+
+    <!-- Nova entrega -->
+    <div id="panel-novo" class="panel">
+      <div class="page-header">
+        <div class="page-title">Nova entrega</div>
+        <div class="page-sub">Registre aqui e também no Notion para manter ambos sincronizados.</div>
+      </div>
+      <div class="fw">
+        <div class="fg">
+          <div class="field ffl"><label>Título da entrega</label><input id="f-t" type="text" placeholder="Ex: Plano de conteúdo Q2 Instagram"></div>
+          <div class="field">
+            <label>Área</label>
+            <select id="f-a">
+              <option value="Marketing">Marketing</option>
+              <option value="P&D">P&D</option>
+              <option value="Gestão e Processos Internos">Gestão e Processos Internos</option>
+              <option value="Acadêmico">Acadêmico</option>
+            </select>
+          </div>
+          <div class="field"><label>Mês</label><input id="f-m" type="month"></div>
+          <div class="field">
+            <label>Impacto</label>
+            <select id="f-i"><option value="Alto">Alto</option><option value="Médio">Médio</option><option value="Baixo">Baixo</option></select>
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <select id="f-s"><option value="Concluído">Concluído</option><option value="Em andamento">Em andamento</option><option value="Planejado">Planejado</option></select>
+          </div>
+          <div class="field ffl"><label>Métrica principal</label><input id="f-me" type="text" placeholder="Ex: +40% alcance no LinkedIn"></div>
+          <div class="field ffl"><label>Como afetou a empresa</label><textarea id="f-e" placeholder="Resultado concreto para a movE..."></textarea></div>
+          <div class="field ffl"><label>KPIs secundários (separados por vírgula)</label><input id="f-k" type="text" placeholder="Ex: 5 posts, 2 campanhas, 1 webinar"></div>
+        </div>
+        <button class="btn-sub" onclick="addE()">Registrar entrega</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+<div class="toast" id="toast">✓ Entrega registrada!</div>
+
+<script>
+const ND=[
+  {id:'n1',titulo:'IA para validação de conteúdos',area:'Marketing',mes:'2025-01',impacto:'Alto',status:'Concluído',metrica:'',efeito:'Auxiliou, com base em critérios pré-estabelecidos, na avaliação e correção de conteúdos, pautas e textos para as publicações nas redes sociais da movE. Reduziu a necessidade de aprovação e o prazo de retorno para correções.',kpis:[],notion:true},
+  {id:'n2',titulo:'Campanha Locations Repasse',area:'Marketing',mes:'2026-03',impacto:'Médio',status:'Em andamento',metrica:'Número de contatos recebidos via MKT',efeito:'Aumentou o relacionamento com clientes e contribuiu para o aumento de números de carregadores deles.',kpis:[],notion:true},
+  {id:'n3',titulo:'Campanha Voucher Influenciadores',area:'Marketing',mes:'2026-05',impacto:'Alto',status:'Planejado',metrica:'Marcações, visitantes, visualizações',efeito:'Visualização da empresa por grandes perfis do setor.',kpis:[],notion:true},
+  {id:'n4',titulo:'Auxílio Churn — usuários Graal',area:'Gestão e Processos Internos',mes:'2026-04',impacto:'Alto',status:'Concluído',metrica:'',efeito:'Auxiliou o suporte/operação a comunicar e organizar os estornos da carteira dos usuários Graal após o encerramento do contrato. Foram mais de 10 mil usuários afetados e comunicados.',kpis:[],notion:true},
+  {id:'n5',titulo:'teste',area:'',mes:'',impacto:'Baixo',status:'Em andamento',metrica:'',efeito:'',kpis:[],notion:true},
+];
+
+const AC={'Marketing':'#3b82f6','P&D':'#16a34a','Gestão e Processos Internos':'#7c3aed','Acadêmico':'#d97706'};
+const AB={'Marketing':'bm','P&D':'br','Gestão e Processos Internos':'bg','Acadêmico':'ba'};
+const AL={'Marketing':'Marketing','P&D':'P&D','Gestão e Processos Internos':'Gestão','Acadêmico':'Acadêmico'};
+const IB={'Alto':'bi-alto','Médio':'bi-med','Baixo':'bi-low'};
+const SB={'Concluído':'bs-done','Em andamento':'bs-wip','Planejado':'bs-plan'};
+const MO=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const SK='move_tracker_light_v1';
+
+let local=[];let fa='todas';let mChart=null;
+
+function load(){try{local=JSON.parse(localStorage.getItem(SK)||'[]')}catch(e){local=[]}}
+function saveL(){localStorage.setItem(SK,JSON.stringify(local))}
+function all(){return[...ND,...local]}
+function info(){
+  const a=all();
+  document.getElementById('side-count').textContent=a.length+' entrega'+(a.length!==1?'s':'');
+  document.getElementById('ent-total').textContent=a.length;
+}
+
+function nav(id,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='dashboard')rdash();
+  if(id==='entregas')rlist();
+}
+
+function filt(a,btn){
+  fa=a;
+  document.querySelectorAll('.fp').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  rlist();
+}
+
+function fm(mes){if(!mes)return'';const[y,m]=mes.split('-');return MO[parseInt(m)-1]+'/'+y}
+
+function rdash(){
+  const a=all();
+  const tot=a.length,hi=a.filter(e=>e.impacto==='Alto').length,done=a.filter(e=>e.status==='Concluído').length,ar=new Set(a.filter(e=>e.area).map(e=>e.area)).size;
+  document.getElementById('m-grid').innerHTML=`
+    <div class="metric-card hi"><div class="metric-label">Total de entregas</div><div class="metric-val">${tot}</div><div class="metric-sub">${ND.length} Notion · ${local.length} locais</div></div>
+    <div class="metric-card"><div class="metric-label">Alto impacto</div><div class="metric-val">${hi}</div><div class="metric-sub">${tot?Math.round(hi/tot*100):0}% do total</div></div>
+    <div class="metric-card"><div class="metric-label">Concluídos</div><div class="metric-val">${done}</div><div class="metric-sub">de ${tot} registradas</div></div>
+    <div class="metric-card"><div class="metric-label">Áreas cobertas</div><div class="metric-val">${ar}</div><div class="metric-sub">de 4 possíveis</div></div>
+  `;
+  const aord=['Marketing','P&D','Gestão e Processos Internos','Acadêmico'];
+  const cnt={};aord.forEach(x=>cnt[x]=0);a.forEach(e=>{if(e.area&&cnt[e.area]!==undefined)cnt[e.area]++});
+  const mx=Math.max(...Object.values(cnt),1);
+  document.getElementById('area-bars').innerHTML=aord.map(ar=>`
+    <div class="bar-row">
+      <span class="bar-label">${AL[ar]}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(cnt[ar]/mx*100)}%;background:${AC[ar]}"></div></div>
+      <span class="bar-count">${cnt[ar]}</span>
+    </div>`).join('');
+  const ic={Alto:0,Médio:0,Baixo:0};a.forEach(e=>{if(ic[e.impacto]!==undefined)ic[e.impacto]++});
+  document.getElementById('imp-row').innerHTML=`
+    <div class="impact-block"><div class="impact-num" style="color:#16a34a">${ic.Alto}</div><div class="impact-lbl">Alto</div></div>
+    <div class="impact-block"><div class="impact-num" style="color:#d97706">${ic.Médio}</div><div class="impact-lbl">Médio</div></div>
+    <div class="impact-block"><div class="impact-num" style="color:#94a3b8">${ic.Baixo}</div><div class="impact-lbl">Baixo</div></div>
+  `;
+  const mc=Array(12).fill(0);
+  a.forEach(e=>{if(e.mes){const m=parseInt(e.mes.split('-')[1])-1;if(m>=0&&m<12)mc[m]++}});
+  if(mChart)mChart.destroy();
+  mChart=new Chart(document.getElementById('mChart'),{
+    type:'bar',
+    data:{labels:MO,datasets:[{data:mc,backgroundColor:mc.map(v=>v>0?'rgba(37,99,235,0.7)':'rgba(0,0,0,0.04)'),borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      x:{grid:{display:false},ticks:{color:'#94a3b8',font:{size:11},autoSkip:false,maxRotation:0},border:{display:false}},
+      y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#94a3b8',font:{size:11},stepSize:1},border:{display:false},beginAtZero:true}
+    }}
+  });
+}
+
+function rlist(){
+  const a=all();
+  document.getElementById('ent-total').textContent=a.length;
+  const f=(fa==='todas'?a:a.filter(e=>e.area===fa)).slice().sort((a,b)=>(b.mes||'').localeCompare(a.mes||''));
+  const el=document.getElementById('elist');
+  if(!f.length){el.innerHTML='<div class="empty">Nenhuma entrega nessa área.</div>';return}
+  el.innerHTML=f.map(e=>`
+    <div class="ec">
+      <div class="et">
+        <div>
+          <div class="etitle">${e.titulo} ${e.notion?'<span class="notion-badge">· Notion</span>':''}</div>
+          <div class="ebadges">
+            ${e.area?`<span class="badge ${AB[e.area]||'bd-tag'}">${AL[e.area]||e.area}</span>`:''}
+            ${e.impacto?`<span class="badge ${IB[e.impacto]}">${e.impacto}</span>`:''}
+            ${e.status?`<span class="badge ${SB[e.status]}">${e.status}</span>`:''}
+            ${e.mes?`<span class="badge bd-tag">${fm(e.mes)}</span>`:''}
+          </div>
+        </div>
+        ${!e.notion?`<button class="del-btn" onclick="delE('${e.id}')" aria-label="Remover"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2,4 14,4"/><path d="M5,4V3a1,1,0,0,1,1-1h4a1,1,0,0,1,1,1V4"/><path d="M3,4l1,9a1,1,0,0,0,1,1h6a1,1,0,0,0,1-1L13,4"/></svg></button>`:''}
+      </div>
+      ${e.metrica?`<div class="emetric">↗ ${e.metrica}</div>`:''}
+      ${e.efeito?`<div class="eeffect">${e.efeito}</div>`:''}
+      ${e.kpis&&e.kpis.length?`<div class="ekpis">${e.kpis.map(k=>`<span class="kchip">${k}</span>`).join('')}</div>`:''}
+    </div>`).join('');
+}
+
+function addE(){
+  const t=document.getElementById('f-t').value.trim();
+  if(!t){alert('Informe o título.');return}
+  const kr=document.getElementById('f-k').value;
+  local.push({id:'l'+Date.now(),titulo:t,area:document.getElementById('f-a').value,mes:document.getElementById('f-m').value,impacto:document.getElementById('f-i').value,status:document.getElementById('f-s').value,metrica:document.getElementById('f-me').value,efeito:document.getElementById('f-e').value,kpis:kr?kr.split(',').map(x=>x.trim()).filter(Boolean):[],notion:false});
+  saveL();info();
+  ['f-t','f-me','f-e','f-k'].forEach(id=>document.getElementById(id).value='');
+  const toast=document.getElementById('toast');toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2500);
+  nav('entregas',document.querySelectorAll('.nav-item')[1]);
+}
+
+function delE(id){
+  local=local.filter(e=>e.id!==id);saveL();info();rlist();
+  if(document.getElementById('panel-dashboard').classList.contains('active'))rdash();
+}
+
+document.getElementById('f-m').value=new Date().toISOString().slice(0,7);
+load();info();rdash();
+</script>
+</body>
+</html>
